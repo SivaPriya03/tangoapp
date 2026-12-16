@@ -5,109 +5,103 @@ import { dependencyMap, initialAppState, type DependencyMap } from './constants'
 import classNames from 'classnames'
 import { getNextCell } from './utils'
 
+type Action =
+  | {
+      type: 'CHANGE_CELL'
+      payload: {
+        row: number
+        col: number
+        piece: Piece
+      }
+    }
+  | {
+      type: 'RESET_GAME'
+    }
+  | {
+      type: 'TICK'
+    }
+  | {
+      type: 'UPDATE_CELLS_STATUS'
+      payload: {
+        indices: Array<{
+          row: number
+          col: number
+        }>
+        status: Status
+      }
+    }
+  | {
+      type: 'RESET_CELLS_ERROR'
+    }
 
-
-type Action = {
-  type: 'CHANGE_CELL',
-  payload: {
-    row: number;
-    col: number;
-    piece: Piece
-  }
-} | {
-  type: 'RESET_GAME',
-} | {
-  type: 'TICK',
-} | {
-  type: 'UPDATE_CELLS_STATUS',
-  payload: {
-    indices: Array<{
-      row: number;
-      col: number
-    }>,
-    status: Status
-  }
-} | {
-  type: 'RESET_CELLS_ERROR'
-}
-
-
-function modifyCell
-  (
-    cells: Cell[][],
-    row: number,
-    col: number,
-    setCell: (cell: Cell) => Cell
-  ): Cell[][] {
-  const targetRow = cells[row];
-  if (!targetRow) return cells;
+function modifyCell(
+  cells: Cell[][],
+  row: number,
+  col: number,
+  setCell: (cell: Cell) => Cell,
+): Cell[][] {
+  const targetRow = cells[row]
+  if (!targetRow) return cells
   return [
     ...cells.slice(0, row),
-    targetRow.map((cell, j) => ((col === j) ? setCell(cell) : cell)),
-    ...cells.slice(row + 1)
+    targetRow.map((cell, j) => (col === j ? setCell(cell) : cell)),
+    ...cells.slice(row + 1),
   ]
 }
 
 function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
     case 'CHANGE_CELL': {
-      const {
-        row,
-        col,
-        piece
-      } = action.payload
-      const {
-        cells
-      } = state;
-      if (!cells[row] || !cells[row][col]) throw new Error("Invalid argument")
+      const { row, col, piece } = action.payload
+      const { cells } = state
+      if (!cells[row] || !cells[row][col]) throw new Error('Invalid argument')
       return {
         ...state,
         cells: modifyCell(cells, row, col, (cell) => ({
           ...cell,
-          piece
-        }))
+          piece,
+        })),
       }
     }
     case 'RESET_GAME': {
       return {
         ...initialAppState,
-        timeInSeconds: state.timeInSeconds
+        timeInSeconds: state.timeInSeconds,
       }
     }
     case 'TICK':
       return {
         ...state,
-        timeInSeconds: state.timeInSeconds + 1
+        timeInSeconds: state.timeInSeconds + 1,
       }
     case 'UPDATE_CELLS_STATUS': {
-      const {
-        status, indices
-      } = action.payload;
-      let newCells = state.cells;
+      const { status, indices } = action.payload
+      let newCells = state.cells
       indices.forEach(({ row, col }) => {
         newCells = modifyCell(newCells, row, col, (cell) => ({
           ...cell,
-          status
+          status,
         }))
       })
       return {
         ...state,
-        cells: newCells
+        cells: newCells,
       }
     }
 
     case 'RESET_CELLS_ERROR': {
-
       return {
         ...state,
-        cells: state.cells.map(rowItems => rowItems.map(cell => ({
-          ...cell,
-          status: 'default'
-        })))
+        cells: state.cells.map((rowItems) =>
+          rowItems.map((cell) => ({
+            ...cell,
+            status: 'default',
+          })),
+        ),
       }
     }
     default: {
-      return state;
+      return state
     }
   }
 }
@@ -115,90 +109,84 @@ function reducer(state: AppState, action: Action): AppState {
 const Moon = () => <div className={styles.moon}>🌙 </div>
 const Sun = () => <div className={styles.sun}>☀️ </div>
 
-
 function Grid({
   cells,
   gameOver,
   adjacentCellMeta,
-  onClickCell
+  onClickCell,
 }: {
-  cells: Cell[][],
-  gameOver: boolean,
-  adjacentCellMeta: DependencyMap,
+  cells: Cell[][]
+  gameOver: boolean
+  adjacentCellMeta: DependencyMap
   onClickCell: (row: number, col: number) => void
 }) {
   return (
     <div className={styles.gridParent}>
-      {
-        cells.map((rowItems, row) => {
-          return (
-            <div className={styles.row}>
-              {rowItems.map((cell, col) => {
-                const dependent: Dependency = adjacentCellMeta[`${row}${col}`];
-                return (
-                  <div className={classNames(styles.cell, {
+      {cells.map((rowItems, row) => {
+        return (
+          <div className={styles.row}>
+            {rowItems.map((cell, col) => {
+              const dependent: Dependency = adjacentCellMeta[`${row}${col}`]
+              return (
+                <div
+                  className={classNames(styles.cell, {
                     [styles.lockedCell]: cell.status === 'locked',
-                    [styles.errorCell]: cell.status === 'error'
-                  })} onClick={() => {
+                    [styles.errorCell]: cell.status === 'error',
+                  })}
+                  onClick={() => {
                     onClickCell(row, col)
-                  }}>
-                    <div className={styles.symbol}>
-                      {
-                        (() => {
-                          switch (cell.piece) {
-                            case 'Moon': return <Moon />
-                            case 'Sun': return <Sun />
-                          }
-                          return <div className={styles.default} />
-                        })()
+                  }}
+                >
+                  <div className={styles.symbol}>
+                    {(() => {
+                      switch (cell.piece) {
+                        case 'Moon':
+                          return <Moon />
+                        case 'Sun':
+                          return <Sun />
                       }
-                      {
-                        dependent && (
-                          <div className={classNames(styles.constraint, {
-                            [styles.constraintRight]: dependent.position === 'right',
-                            [styles.constraintTop]: dependent.position === 'top'
-                          })}>
-                            <div>
-                              <span>{dependent.sign === '=' ? '=' : 'x'}</span>
-                            </div>
-                          </div>
-                        )
-                      }
-                    </div>
+                      return <div className={styles.default} />
+                    })()}
+                    {dependent && (
+                      <div
+                        className={classNames(styles.constraint, {
+                          [styles.constraintRight]:
+                            dependent.position === 'right',
+                          [styles.constraintTop]: dependent.position === 'top',
+                        })}
+                      >
+                        <div>
+                          <span>{dependent.sign === '=' ? '=' : 'x'}</span>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )
-              })}
-            </div>
-          )
-        })
-      }
+                </div>
+              )
+            })}
+          </div>
+        )
+      })}
     </div>
   )
 }
 
-function Timer({
-  timeInSeconds
-}: {
-  timeInSeconds: number;
-}) {
-  const minutes = Math.floor(timeInSeconds / 60);
-  const seconds = timeInSeconds % 60;
+function Timer({ timeInSeconds }: { timeInSeconds: number }) {
+  const minutes = Math.floor(timeInSeconds / 60)
+  const seconds = timeInSeconds % 60
 
-  const displayTime = (time: number) => time < 10 ? `0${time}` : `${time}`;
+  const displayTime = (time: number) => (time < 10 ? `0${time}` : `${time}`)
   return (
     <div className={styles.timer}>
       <div className={styles.timerText}>
-        <span>
-          {`${displayTime(minutes)} : ${displayTime(seconds)}`}
-        </span>
+        <span>{`${displayTime(minutes)} : ${displayTime(seconds)}`}</span>
       </div>
     </div>
   )
 }
 
 function TangoApp() {
-
-  const [state, dispatch] = useReducer(reducer, initialAppState);
+  const [state, dispatch] = useReducer(reducer, initialAppState)
   const timerRef = useRef<null | ReturnType<typeof setInterval>>(null)
 
   useEffect(() => {
@@ -206,24 +194,17 @@ function TangoApp() {
       // dispatch({
       //   type: 'TICK'
       // })
-    }, 1000);
+    }, 1000)
     return () => {
       if (timerRef.current) clearInterval(timerRef.current)
     }
-  }, []);
+  }, [])
 
-  const {
-    cells,
-    gameOver
-  } = state;
+  const { cells, gameOver } = state
 
-  const checkWin = () => {
-    
-  }
+  const checkWin = () => {}
 
-  useEffect(() => {
-
-  }, [cells])
+  useEffect(() => {}, [cells])
   return (
     <div className={styles.app}>
       <div className={styles.timerParent}>
@@ -235,14 +216,14 @@ function TangoApp() {
           gameOver={gameOver}
           adjacentCellMeta={dependencyMap}
           onClickCell={(row, col) => {
-            const cell = cells[row][col];
+            const cell = cells[row][col]
             dispatch({
               type: 'CHANGE_CELL',
               payload: {
                 row,
                 col,
-                piece: getNextCell(cell.piece)
-              }
+                piece: getNextCell(cell.piece),
+              },
             })
           }}
         />

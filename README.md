@@ -33,12 +33,12 @@ Then open the URL Vite prints, usually http://localhost:5173.
 
 ## Scripts
 
-| Command | What it does |
-|---|---|
-| `npm run dev` | Start the dev server with hot reload |
-| `npm run build` | Type-check with `tsc -b`, then build to `dist/` |
-| `npm run preview` | Serve the production build locally |
-| `npm run lint` | Run oxlint |
+| Command           | What it does                                    |
+| ----------------- | ----------------------------------------------- |
+| `npm run dev`     | Start the dev server with hot reload            |
+| `npm run build`   | Type-check with `tsc -b`, then build to `dist/` |
+| `npm run preview` | Serve the production build locally              |
+| `npm run lint`    | Run oxlint                                      |
 
 ## Project structure
 
