@@ -1,0 +1,97 @@
+.title {
+  color: blue;
+  text-align: center;
+}
+
+.box {
+  padding: 1rem;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+}
+
+.app {
+  margin: 0 auto;
+  width: fit-content;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.timerText {
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+}
+
+.cell {
+  min-width: 4rem;
+  min-height: 4rem;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.gridParent {
+  border: 1px solid black;
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  flex-direction: row;
+}
+
+.cell {
+  border: 1px solid black;
+  display: flex;
+  justify-content: center;
+  position: relative;
+}
+
+.symbol>*:first-child {
+  width: 2rem;
+  height: 2rem;
+  font-size: 1.5rem;
+  display: flex;
+  justify-content: center;
+}
+
+
+.constraint {
+  position: absolute;
+  z-index: 1;
+  /* so the next cell doesn't paint over it */
+  padding: .5rem;
+  background: white;
+  /* border: 1px solid; */
+}
+
+.constraintTop {
+  top: 0;
+  /* top edge on the wall */
+  left: 50%;
+  /* left edge at the horizontal middle */
+  transform: translate(-50%, -50%);
+}
+
+
+.constraintRight {
+  top: 50%;
+  /* top edge on the wall */
+  right: 0;
+  /* left edge at the horizontal middle */
+  transform: translate(50%, -50%);
+}
+
+.lockedCell {
+  background-color: antiquewhite;
+}
+
+.errorCell {
+  background-color: #d4988d;
+   animation: blink 1s steps(1, end) 3;
+}
+@keyframes blink {
+  0%, 49%   { background-color: #d4988d; }
+  50%, 100% { background-color: white; }
+}
