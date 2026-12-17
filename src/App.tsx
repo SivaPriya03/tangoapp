@@ -204,9 +204,9 @@ function TangoApp() {
 
   useEffect(() => {
     timerRef.current = setInterval(() => {
-      // dispatch({
-      //   type: 'TICK'
-      // })
+      dispatch({
+        type: 'TICK',
+      })
     }, 1000)
     return () => {
       if (timerRef.current) clearInterval(timerRef.current)
