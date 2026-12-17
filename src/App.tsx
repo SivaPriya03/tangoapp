@@ -6,6 +6,7 @@ import classNames from 'classnames'
 import { getCellValue } from './cell'
 import { checkMove, getNextCell } from './utils'
 import { useDebounce } from './hooks/useDebounce'
+import { useDebounceCallback } from './hooks/useDebounceCallback'
 
 type Action =
   | {
@@ -34,6 +35,9 @@ type Action =
     }
   | {
       type: 'RESET_CELLS_ERROR'
+    }
+  | {
+      type: 'GAME_OVER'
     }
 
 function modifyCell(
@@ -71,6 +75,12 @@ function reducer(state: AppState, action: Action): AppState {
         timeInSeconds: state.timeInSeconds,
       }
     }
+    case 'GAME_OVER': {
+      return {
+        ...state,
+        gameOver: true,
+      }
+    }
     case 'TICK':
       return {
         ...state,
@@ -97,7 +107,7 @@ function reducer(state: AppState, action: Action): AppState {
         cells: state.cells.map((rowItems) =>
           rowItems.map((cell) => ({
             ...cell,
-            status: 'default',
+            status: cell.status === 'error' ? 'default' : cell.status,
           })),
         ),
       }
@@ -126,7 +136,7 @@ function Grid({
     <div className={styles.gridParent}>
       {cells.map((rowItems, row) => {
         return (
-          <div className={styles.row}>
+          <div className={styles.row} key={row}>
             {rowItems.map((cell, col) => {
               const dependent: Dependency = adjacentCellMeta[`${row}${col}`]
               return (
@@ -135,6 +145,7 @@ function Grid({
                     [styles.lockedCell]: cell.status === 'locked',
                     [styles.errorCell]: cell.status === 'error',
                   })}
+                  key={col}
                   onClick={() => {
                     onClickCell(row, col)
                   }}
@@ -189,8 +200,7 @@ function Timer({ timeInSeconds }: { timeInSeconds: number }) {
 
 function TangoApp() {
   const [state, dispatch] = useReducer(reducer, initialAppState)
-  const timerRef = useRef<null | ReturnType<typeof setInterval>>(null);
-  
+  const timerRef = useRef<null | ReturnType<typeof setInterval>>(null)
 
   useEffect(() => {
     timerRef.current = setInterval(() => {
@@ -202,30 +212,32 @@ function TangoApp() {
       if (timerRef.current) clearInterval(timerRef.current)
     }
   }, [])
-  
+
   const { cells, gameOver } = state
 
   const checkNewCoin = useCallback(() => {
-    const result = checkMove(
-      cells, 
-      dependencyMap
-    )
-    
-    if(result.type === 'ERROR'){
-      dispatch({
-        type: 'RESET_CELLS_ERROR'
-      });
+    const result = checkMove(cells, dependencyMap)
+    dispatch({
+      type: 'RESET_CELLS_ERROR',
+    })
+
+    if (result.type === 'ERROR') {
       dispatch({
         type: 'UPDATE_CELLS_STATUS',
-        payload:{
+        payload: {
           indices: result.metadata.cellIndices,
-          status:'error'
-        }
+          status: 'error',
+        },
+      })
+    }
+    if (result.type === 'GAME_OVER') {
+      dispatch({
+        type: 'GAME_OVER',
       })
     }
   }, [cells])
 
-  const debouncedCheckWin = useDebounce(checkNewCoin, 1000);
+  const debouncedCheckWin = useDebounceCallback(checkNewCoin, 1000)
 
   useEffect(() => {}, [cells])
   return (
@@ -239,6 +251,7 @@ function TangoApp() {
           gameOver={gameOver}
           adjacentCellMeta={dependencyMap}
           onClickCell={(row, col) => {
+            if (gameOver) return
             const cell = getCellValue(cells, row, col)
             dispatch({
               type: 'CHANGE_CELL',
@@ -248,7 +261,7 @@ function TangoApp() {
                 piece: getNextCell(cell.piece),
               },
             })
-            debouncedCheckWin();
+            debouncedCheckWin()
           }}
         />
       </div>
