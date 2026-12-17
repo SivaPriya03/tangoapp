@@ -1,102 +1,130 @@
-import type { DependencyMap } from './constants'
-import type { Cell, Piece } from './types'
+import { getCellValue } from './cell'
+import { BOARD_SIZE, type DependencyMap } from './constants'
+import type { Cell, Dependency, Piece } from './types'
 
 const PIECE_ORDER: Piece[] = ['None', 'Sun', 'Moon']
 export const getNextCell = (piece: Piece) => {
-  const i = PIECE_ORDER.indexOf(piece)
-  return i === PIECE_ORDER.length - 1 ? PIECE_ORDER[0] : PIECE_ORDER[i + 1]
+    const i = PIECE_ORDER.indexOf(piece)
+    return i === PIECE_ORDER.length - 1 ? PIECE_ORDER[0] : PIECE_ORDER[i + 1]
 }
 
 type Indices = Array<{
-  row: number
-  col: number
+    row: number
+    col: number
 }>
 
 type MoveResult =
-  | {
-      type: 'ERROR'
-      metadata: {
-        cellIndices: Indices
-      }
+    | {
+        type: 'ERROR'
+        metadata: {
+            cellIndices: Indices
+        }
     }
-  | {
-      type: 'GAME_OVER'
+    | {
+        type: 'GAME_OVER'
     }
-  | {
-      type: 'SUCCESS' // Move is correct as per rules but doesn't necessary mean the coin is placed in correct position
+    | {
+        type: 'CONTINUE' // Move is correct as per rules but doesn't necessary mean the coin is placed in correct position
     }
+
+
+type Direction = 'row' | 'col'
+
+// Walks every row (or every column) in windows of 3 and returns the first
+// window holding the same non-empty piece three times, otherwise null.
+// `line` is the fixed index (which row/col); `pos` slides along it.
+const findAdjacentTriple = (cells: Cell[][], direction: Direction): Indices | null => {
+    for (let line = 0; line < BOARD_SIZE; line++) {
+        let moonIndices: Indices = [];
+        let sunIndices: Indices = [];
+        for (let pos = 0; pos < BOARD_SIZE - 2; pos++) {
+            const window: Indices = [0, 1, 2].map((step) => ({
+                row: direction === 'row' ? line : pos + step,
+                col: direction === 'row' ? pos + step : line,
+            }))
+            const [a, b, c] = window.map(
+                ({ row, col }) => getCellValue(cells, row, col).piece,
+            )
+            window.forEach(({ row, col }) => {
+                const piece = getCellValue(cells, row, col).piece;
+                if (piece === 'Moon') moonIndices = moonIndices.concat({
+                    row, col
+                })
+                if (piece === 'Sun') sunIndices = sunIndices.concat({
+                    row, col
+                })
+            })
+            if (a !== 'None' && a === b && b === c) return window
+        }
+        if (moonIndices.length > 3) return moonIndices
+        if (sunIndices.length > 3) return sunIndices;
+    }
+    return null
+}
+
 export const checkMove: (
-  cells: Cell[][],
-  dependencyMap: DependencyMap,
+    cells: Cell[][],
+    dependencyMap: DependencyMap,
 ) => MoveResult = (cells, dependencyMap) => {
-  const errorIndices: Indices = []
-  cells.forEach((rowItems, row) => {
-    if (rowItems.length === 0) throw new Error('Unhandled exception')
-    for (let col = 0; col < rowItems.length - 2; row++) {
-      // Assuming 6*6 always
-
-      if (
-        cells[row][col] === cells[row][col + 1] &&
-        cells[row][col] === cells[row][col + 2]
-      ) {
+    const triple = findAdjacentTriple(cells, 'row') ?? findAdjacentTriple(cells, 'col')
+    if (triple) {
         return {
-          type: 'ERROR',
-          metadata: {
-            errorIndices: [
-              {
-                row,
-                col,
-              },
-              {
-                row,
-                col: col + 1,
-              },
-              {
-                row,
-                col: col + 2,
-              },
-            ],
-          },
+            type: 'ERROR',
+            metadata: {
+                cellIndices: triple,
+            },
         }
-      }
     }
-  })
-  // Can combine 2 loops but didn't do for reducing ambiguity
-  cells.forEach((colItems, col) => {
-    if (colItems.length === 0) throw new Error('Unhandled exception')
-    for (let row = 0; row < colItems.length - 2; row++) {
-      // Assuming 6*6 always
 
-      if (
-        cells[row][col] === cells[row][col + 1] &&
-        cells[row][col] === cells[row][col + 2]
-      ) {
-        return {
-          type: 'ERROR',
-          metadata: {
-            errorIndices: [
-              {
-                row,
-                col,
-              },
-              {
-                row,
-                col: col + 1,
-              },
-              {
-                row,
-                col: col + 2,
-              },
-            ],
-          },
+    const dependencyKeys = Object.keys(dependencyMap);
+
+    for (let i = 0; i < dependencyKeys.length; i++) {
+        const dependencyKey = dependencyKeys[i];
+        const [row, col] = dependencyKey.split(',').map(Number);
+
+        const dependency = dependencyMap[dependencyKey];
+        if (!dependency) throw new Error("Invalid dependency map");
+        // Check Top and right alone
+        const checkCellsSign = (cell1: Cell, cell2: Cell, position: Dependency['sign']) => position === '=' ? cell1.piece === cell2.piece : cell1.piece !== cell2.piece;
+        const comparisonCell = {
+            row: dependency.position === 'top' ? row - 1 : row,
+            col: dependency.position === 'right' ? col + 1 : col
         }
-      }
-    }
-  })
+        const isRuleFollowed = checkCellsSign(
+            getCellValue(cells, row, col),
+            getCellValue(cells, comparisonCell.row, comparisonCell.col),
+            dependency.sign
+        );
+        if (!isRuleFollowed) {
+            return {
+                type: 'ERROR',
+                metadata: {
+                    errorIndices: [
+                        {
+                            row,
+                            col
+                        },
+                        comparisonCell
+                    ]
+                }
+            }
+        }
 
-  Object.keys(dependencyMap).forEach((dependencyKey) => {
-    const [row, col] = dependencyKey.split(',').map(Number)
-  })
+    }
+
+    for (let row = 0; row < BOARD_SIZE; row++) {
+        for (let col = 0; col < BOARD_SIZE; col++) {
+            if (getCellValue(cells, row, col).piece === 'None') {
+                return {
+                    type: 'CONTINUE'
+                }
+            }
+        }
+    }
+    return {
+        type: 'GAME_OVER'
+    }
+
 }
 
 // Winning logic

@@ -1,9 +1,11 @@
-import { useEffect, useReducer, useRef } from 'react'
+import { useCallback, useEffect, useReducer, useRef } from 'react'
 import styles from './App.module.css'
 import type { Piece, Status, AppState, Cell, Dependency } from './types'
 import { dependencyMap, initialAppState, type DependencyMap } from './constants'
 import classNames from 'classnames'
-import { getNextCell } from './utils'
+import { getCellValue } from './cell'
+import { checkMove, getNextCell } from './utils'
+import { useDebounce } from './hooks/useDebounce'
 
 type Action =
   | {
@@ -54,7 +56,7 @@ function reducer(state: AppState, action: Action): AppState {
     case 'CHANGE_CELL': {
       const { row, col, piece } = action.payload
       const { cells } = state
-      if (!cells[row] || !cells[row][col]) throw new Error('Invalid argument')
+      getCellValue(cells, row, col)
       return {
         ...state,
         cells: modifyCell(cells, row, col, (cell) => ({
@@ -187,7 +189,8 @@ function Timer({ timeInSeconds }: { timeInSeconds: number }) {
 
 function TangoApp() {
   const [state, dispatch] = useReducer(reducer, initialAppState)
-  const timerRef = useRef<null | ReturnType<typeof setInterval>>(null)
+  const timerRef = useRef<null | ReturnType<typeof setInterval>>(null);
+  
 
   useEffect(() => {
     timerRef.current = setInterval(() => {
@@ -199,10 +202,30 @@ function TangoApp() {
       if (timerRef.current) clearInterval(timerRef.current)
     }
   }, [])
-
+  
   const { cells, gameOver } = state
 
-  const checkWin = () => {}
+  const checkNewCoin = useCallback(() => {
+    const result = checkMove(
+      cells, 
+      dependencyMap
+    )
+    
+    if(result.type === 'ERROR'){
+      dispatch({
+        type: 'RESET_CELLS_ERROR'
+      });
+      dispatch({
+        type: 'UPDATE_CELLS_STATUS',
+        payload:{
+          indices: result.metadata.cellIndices,
+          status:'error'
+        }
+      })
+    }
+  }, [cells])
+
+  const debouncedCheckWin = useDebounce(checkNewCoin, 1000);
 
   useEffect(() => {}, [cells])
   return (
@@ -216,7 +239,7 @@ function TangoApp() {
           gameOver={gameOver}
           adjacentCellMeta={dependencyMap}
           onClickCell={(row, col) => {
-            const cell = cells[row][col]
+            const cell = getCellValue(cells, row, col)
             dispatch({
               type: 'CHANGE_CELL',
               payload: {
@@ -225,6 +248,7 @@ function TangoApp() {
                 piece: getNextCell(cell.piece),
               },
             })
+            debouncedCheckWin();
           }}
         />
       </div>
