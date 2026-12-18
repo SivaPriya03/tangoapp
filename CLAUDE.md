@@ -12,7 +12,8 @@ Created for interview prep. A small Tango-style puzzle game (Moon/Sun grid with 
 ## Structure
 
 - `src/App.tsx`: reducer, `Grid`, `Timer` and the `TangoApp` component
-- `src/constants.ts`: `BOARD_SIZE`, initial board (`initialAppState`) and `dependencyMap`
+- `src/constants.ts`: `BOARD_SIZE` and the `DependencyMap` type
+- `src/puzzles.ts`: `createPuzzle()` returns a random valid puzzle (`initialState` and `dependencyMap`); `App.tsx` calls it once per page load
 - `src/types.ts`: `Piece`, `Status`, `Cell`, `Dependency`, `AppState`
 - `src/utils.ts`: helpers
 - `src/App.module.css`: CSS Modules styles
