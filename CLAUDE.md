@@ -13,11 +13,11 @@ Created for interview prep. A small Tango-style puzzle game (Moon/Sun grid with 
 
 - `src/App.tsx`: reducer, `Grid`, `Timer` and the `TangoApp` component
 - `src/constants.ts`: `BOARD_SIZE` and the `DependencyMap` type
-- `src/puzzles.ts`: `createPuzzle()` returns a random valid puzzle (`initialState` and `dependencyMap`); `App.tsx` calls it once per page load
+- `src/puzzles.ts`: `createPuzzle()` returns a random puzzle with exactly one solution (`initialState` and `dependencyMap`); `App.tsx` calls it once per page load
+- `src/describeCell.ts`: screen-reader labels for cells and moves
 - `src/types.ts`: `Piece`, `Status`, `Cell`, `Dependency`, `AppState`
 - `src/utils.ts`: helpers
 - `src/App.module.css`: CSS Modules styles
-- `src/state.ts`: state helpers
 
 ## Conventions
 
