@@ -7,11 +7,16 @@ import {
 } from 'react'
 import styles from './App.module.css'
 import type { Piece, Status, AppState, Cell, Dependency } from './types'
-import { dependencyMap, initialAppState, type DependencyMap } from './constants'
+import type { DependencyMap } from './constants'
 import classNames from 'classnames'
 import { getCellValue } from './cell'
+import { createPuzzle } from './puzzles'
 import { checkMove, getNextCell } from './utils'
 import { useDebounceCallback } from './hooks/useDebounceCallback'
+
+// Built once per page load, so every reload serves a different puzzle while
+// RESET_GAME still restarts the same one.
+const { initialState: initialAppState, dependencyMap } = createPuzzle()
 
 type Action =
   | {
@@ -65,7 +70,6 @@ function reducer(state: AppState, action: Action): AppState {
     case 'CHANGE_CELL': {
       const { row, col, piece } = action.payload
       const { cells } = state
-      getCellValue(cells, row, col)
       return {
         ...state,
         cells: modifyCell(cells, row, col, (cell) => ({
