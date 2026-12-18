@@ -3,6 +3,7 @@ import {
   useEffect,
   useReducer,
   useRef,
+  useState,
   type CSSProperties,
 } from 'react'
 import styles from './App.module.css'
@@ -10,6 +11,7 @@ import type { Piece, Status, AppState, Cell, Dependency } from './types'
 import type { DependencyMap } from './constants'
 import classNames from 'classnames'
 import { getCellValue } from './cell'
+import { describeCell, describeMove } from './describeCell'
 import { createPuzzle } from './puzzles'
 import { checkMove, getNextCell } from './utils'
 import { useDebounceCallback } from './hooks/useDebounceCallback'
@@ -72,10 +74,10 @@ function reducer(state: AppState, action: Action): AppState {
       const { cells } = state
       return {
         ...state,
-        cells: modifyCell(cells, row, col, (cell) => ({
-          ...cell,
-          piece,
-        })),
+        // Locked cells are the puzzle's clues and must never change.
+        cells: modifyCell(cells, row, col, (cell) =>
+          cell.status === 'locked' ? cell : { ...cell, piece },
+        ),
       }
     }
     case 'RESET_GAME': {
@@ -99,10 +101,10 @@ function reducer(state: AppState, action: Action): AppState {
       const { status, indices } = action.payload
       let newCells = state.cells
       indices.forEach(({ row, col }) => {
-        newCells = modifyCell(newCells, row, col, (cell) => ({
-          ...cell,
-          status,
-        }))
+        // Keep `locked` so an error pass can't turn a clue into an editable cell.
+        newCells = modifyCell(newCells, row, col, (cell) =>
+          cell.status === 'locked' ? cell : { ...cell, status },
+        )
       })
       return {
         ...state,
@@ -127,8 +129,23 @@ function reducer(state: AppState, action: Action): AppState {
   }
 }
 
-const Moon = () => <div className={styles.moon}>🌙 </div>
-const Sun = () => <div className={styles.sun}>☀️ </div>
+// Decorative: the cell's accessible name (describeCell) already says the piece.
+const Moon = () => (
+  <span className={styles.moon} aria-hidden="true">
+    🌙{' '}
+  </span>
+)
+const Sun = () => (
+  <span className={styles.sun} aria-hidden="true">
+    ☀️{' '}
+  </span>
+)
+
+function PieceIcon({ piece }: { piece: Piece }) {
+  if (piece === 'Moon') return <Moon />
+  if (piece === 'Sun') return <Sun />
+  return <span className={styles.default} />
+}
 
 function Grid({
   cells,
@@ -142,48 +159,49 @@ function Grid({
   onClickCell: (row: number, col: number) => void
 }) {
   return (
-    <div className={classNames(styles.gridParent, { [styles.won]: gameOver })}>
+    <div
+      className={classNames(styles.gridParent, { [styles.won]: gameOver })}
+      role="group"
+      aria-label="Tango board"
+    >
       {cells.map((rowItems, row) => {
         return (
           <div className={styles.row} key={row}>
             {rowItems.map((cell, col) => {
-              const dependent: Dependency = adjacentCellMeta[`${row}${col}`]
+              const dependent: Dependency | undefined =
+                adjacentCellMeta[`${row}${col}`]
+              const isLocked = cell.status === 'locked'
               return (
-                <div
+                <button
+                  type="button"
                   className={classNames(styles.cell, {
-                    [styles.lockedCell]: cell.status === 'locked',
+                    [styles.lockedCell]: isLocked,
                     [styles.errorCell]: cell.status === 'error',
                   })}
                   key={col}
+                  aria-label={describeCell(row, col, cell, dependent)}
+                  aria-disabled={isLocked || gameOver}
                   onClick={() => {
                     onClickCell(row, col)
                   }}
                 >
-                  <div className={styles.symbol}>
-                    {(() => {
-                      switch (cell.piece) {
-                        case 'Moon':
-                          return <Moon />
-                        case 'Sun':
-                          return <Sun />
-                      }
-                      return <div className={styles.default} />
-                    })()}
+                  <span className={styles.symbol}>
+                    <PieceIcon piece={cell.piece} />
                     {dependent && (
-                      <div
+                      // The rule is spoken as part of the cell's label.
+                      <span
                         className={classNames(styles.constraint, {
                           [styles.constraintRight]:
                             dependent.position === 'right',
                           [styles.constraintTop]: dependent.position === 'top',
                         })}
+                        aria-hidden="true"
                       >
-                        <div>
-                          <span>{dependent.sign === '=' ? '=' : 'x'}</span>
-                        </div>
-                      </div>
+                        {dependent.sign}
+                      </span>
                     )}
-                  </div>
-                </div>
+                  </span>
+                </button>
               )
             })}
           </div>
@@ -199,7 +217,7 @@ function Timer({ timeInSeconds }: { timeInSeconds: number }) {
 
   const displayTime = (time: number) => (time < 10 ? `0${time}` : `${time}`)
   return (
-    <div className={styles.timer}>
+    <div className={styles.timer} role="timer" aria-label="Elapsed time">
       <div className={styles.timerText}>
         <span>{`${displayTime(minutes)} : ${displayTime(seconds)}`}</span>
       </div>
@@ -219,6 +237,7 @@ function WinBanner({ timeInSeconds }: { timeInSeconds: number }) {
         <span
           key={i}
           className={styles.confetti}
+          aria-hidden="true"
           style={
             {
               '--x': `${(i * 37) % 100}%`,
@@ -241,9 +260,13 @@ function WinBanner({ timeInSeconds }: { timeInSeconds: number }) {
 
 function TangoApp() {
   const [state, dispatch] = useReducer(reducer, initialAppState)
+  const [announcement, setAnnouncement] = useState('')
   const timerRef = useRef<null | ReturnType<typeof setInterval>>(null)
 
   const { cells, gameOver } = state
+  const hasError = cells.some((rowItems) =>
+    rowItems.some((cell) => cell.status === 'error'),
+  )
   useEffect(() => {
     const clearTimer = () => {
       if (timerRef.current) clearInterval(timerRef.current)
@@ -288,7 +311,14 @@ function TangoApp() {
 
   useEffect(() => {}, [cells])
   return (
-    <div className={styles.app}>
+    <main className={styles.app}>
+      <h1 className={styles.srOnly}>Tango</h1>
+      {/* Screen readers don't re-announce a focused button's changed label,
+          so each move and any rule break is spoken from this live region. */}
+      <p role="status" className={styles.srOnly}>
+        {announcement}
+        {hasError ? ' Some pieces break the rules.' : ''}
+      </p>
       <div className={styles.timerParent}>
         <Timer timeInSeconds={state.timeInSeconds} />
       </div>
@@ -298,22 +328,20 @@ function TangoApp() {
           gameOver={gameOver}
           adjacentCellMeta={dependencyMap}
           onClickCell={(row, col) => {
-            if (gameOver) return
             const cell = getCellValue(cells, row, col)
+            if (gameOver || cell.status === 'locked') return
+            const piece = getNextCell(cell.piece)
             dispatch({
               type: 'CHANGE_CELL',
-              payload: {
-                row,
-                col,
-                piece: getNextCell(cell.piece),
-              },
+              payload: { row, col, piece },
             })
+            setAnnouncement(describeMove(row, col, piece))
             debouncedCheckWin()
           }}
         />
         {gameOver && <WinBanner timeInSeconds={state.timeInSeconds} />}
       </div>
-    </div>
+    </main>
   )
 }
 

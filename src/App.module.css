@@ -27,7 +27,36 @@
   min-height: 4rem;
   display: flex;
   align-items: center;
+  justify-content: center;
+  position: relative;
   box-sizing: border-box;
+  border: 1px solid black;
+  /* cells are <button>s: undo the browser's button look */
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: white;
+  cursor: pointer;
+}
+
+/* keyboard focus must be visible; inset so neighbours don't clip it */
+.cell:focus-visible {
+  outline: 3px solid #1a56c4;
+  outline-offset: -4px;
+}
+
+/* visually hidden, still read by screen readers */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .gridParent {
@@ -39,13 +68,6 @@
 .row {
   display: flex;
   flex-direction: row;
-}
-
-.cell {
-  border: 1px solid black;
-  display: flex;
-  justify-content: center;
-  position: relative;
 }
 
 .symbol > *:first-child {
@@ -86,10 +108,13 @@
 
 .lockedCell {
   background-color: antiquewhite;
+  cursor: default;
 }
 
 .errorCell {
   background-color: #d4988d;
+  /* an inset border, so an error isn't signalled by colour alone */
+  box-shadow: inset 0 0 0 3px #8c2f23;
   animation: blink 1s steps(1, end) 3;
 }
 @keyframes blink {
@@ -188,7 +213,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .won,
-  .confetti {
+  .confetti,
+  .errorCell {
     animation: none;
   }
   .winBanner {
